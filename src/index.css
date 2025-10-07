@@ -1,0 +1,100 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Fondo de la aplicación: gris muy claro */
+    --background: 220 14% 96%;
+    --foreground: 224 71.4% 4.1%;
+
+    /* Fondo de las tarjetas: blanco puro */
+    --card: 0 0% 100%;
+    --card-foreground: 224 71.4% 4.1%;
+
+    /* Popovers y dropdowns */
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 71.4% 4.1%;
+
+    /* Color primario: naranja (#FF7043 - similar a la referencia) */
+    --primary: 14 100% 63%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Color secundario */
+    --secondary: 220 14.3% 95.9%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+
+    /* Muted (para texto y fondos deshabilitados) */
+    --muted: 220 14.3% 95.9%;
+    --muted-foreground: 220 8.9% 46.1%;
+
+    /* Accent */
+    --accent: 220 14.3% 95.9%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+
+    /* Destructive (errores) */
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Bordes e inputs */
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 14 100% 63%;
+
+    /* Radio de bordes más redondeado */
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 14 100% 63%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 14 100% 63%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+@layer components {
+  /* Aumentar espaciado general para un diseño más limpio y aireado */
+  .card-spacing {
+    @apply p-6;
+  }
+
+  .section-spacing {
+    @apply space-y-6;
+  }
+
+  /* Mejorar sombras de tarjetas para más profundidad */
+  .card-shadow {
+    @apply shadow-md hover:shadow-lg transition-shadow duration-200;
+  }
+
+  /* Estilos para tablas con mejor espaciado */
+  .table-spacing td,
+  .table-spacing th {
+    @apply px-4 py-3;
+  }
+}
