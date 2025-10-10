@@ -110,6 +110,7 @@ export const ScreenList = () => {
   };
 
   const handleEdit = (screen: Screen) => {
+    console.log('Opening edit dialog for screen:', screen);
     setEditingScreen(screen);
     setDialogOpen(true);
   };
@@ -134,10 +135,10 @@ export const ScreenList = () => {
   }
 
   return (
-    <div className="space-y-6 p-8">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-semibold">Pantallas</h2>
-        <Button onClick={() => { setEditingScreen(null); setDialogOpen(true); }}>
+    <div className="space-y-4 sm:space-y-6 p-4 sm:p-8">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <h2 className="text-xl sm:text-2xl font-semibold">Pantallas</h2>
+        <Button onClick={() => { setEditingScreen(null); setDialogOpen(true); }} size="sm" className="sm:size-default w-full sm:w-auto">
           <Plus className="mr-2 h-4 w-4" />
           Nueva Pantalla
         </Button>
@@ -203,11 +204,13 @@ export const ScreenList = () => {
                     <p>Tipo: {screen.screen_type}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={() => window.open(`/display/${screen.id}`, "_blank")}>
-                      <ExternalLink className="mr-2 h-4 w-4" /> Ver
+                    <Button size="sm" variant="outline" onClick={() => window.open(`/display/${screen.id}`, "_blank")} className="flex-1 sm:flex-none">
+                      <ExternalLink className="h-4 w-4 sm:mr-2" />
+                      <span className="hidden sm:inline">Ver</span>
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => handleEdit(screen)}>
-                      <Edit className="mr-2 h-4 w-4" /> Editar
+                    <Button size="sm" variant="outline" onClick={() => handleEdit(screen)} className="flex-1 sm:flex-none">
+                      <Edit className="h-4 w-4 sm:mr-2" />
+                      <span className="hidden sm:inline">Editar</span>
                     </Button>
                      <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive/70 hover:text-destructive" onClick={() => handleDelete(screen.id)}>
                       <Trash2 className="h-4 w-4" />

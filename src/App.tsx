@@ -4,7 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthGuard } from "./components/AuthGuard";
-import { PermissionGuard } from "./components/PermissionGuard";
+import { PermissionGuardEnhanced } from "./components/PermissionGuardEnhanced";
 import { Card, CardContent, CardHeader, CardTitle } from "./components/ui/card";
 
 // --- PÁGINAS ---
@@ -49,15 +49,15 @@ const App = () => (
           <Route path="/mis-tareas/:token" element={<MyTasksPage />} />
 
           {/* Rutas Protegidas del Panel de Administración */}
-          <Route path="/admin" element={<AuthGuard><PermissionGuard><AdminLayout /></PermissionGuard></AuthGuard>}>
-            <Route index element={<PermissionGuard requiredRole="admin"><AdminPage /></PermissionGuard>} />
+          <Route path="/admin" element={<AuthGuard><PermissionGuardEnhanced resource="dashboard" action="view"><AdminLayout /></PermissionGuardEnhanced></AuthGuard>}>
+            <Route index element={<PermissionGuardEnhanced resource="admin" action="view"><AdminPage /></PermissionGuardEnhanced>} />
             <Route path="installations" element={<InstallationsPage />} />
             <Route path="users" element={<UsersAndVehiclesPage />} />
-            <Route path="settings" element={<PermissionGuard requiredRole="admin"><SettingsPage /></PermissionGuard>} />
-            <Route path="archive" element={<PermissionGuard requiredRole="admin"><ArchivePage /></PermissionGuard>} />
-            <Route path="data" element={<PermissionGuard requiredRole="admin"><DataManagement /></PermissionGuard>} />
-            <Route path="screens" element={<PermissionGuard requiredRole="admin"><ScreenList /></PermissionGuard>} />
-            <Route path="templates" element={<PermissionGuard requiredRole="admin"><TemplatesPage /></PermissionGuard>} />
+            <Route path="settings" element={<PermissionGuardEnhanced resource="admin" action="view"><SettingsPage /></PermissionGuardEnhanced>} />
+            <Route path="archive" element={<PermissionGuardEnhanced resource="admin" action="view"><ArchivePage /></PermissionGuardEnhanced>} />
+            <Route path="data" element={<PermissionGuardEnhanced resource="admin" action="view"><DataManagement /></PermissionGuardEnhanced>} />
+            <Route path="screens" element={<PermissionGuardEnhanced resource="admin" action="view"><ScreenList /></PermissionGuardEnhanced>} />
+            <Route path="templates" element={<PermissionGuardEnhanced resource="admin" action="view"><TemplatesPage /></PermissionGuardEnhanced>} />
           </Route>
           
           <Route path="/data-entry/:id" element={<AuthGuard><DataEntryPage /></AuthGuard>} />

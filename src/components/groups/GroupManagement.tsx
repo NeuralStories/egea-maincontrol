@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { 
@@ -159,6 +159,9 @@ export default function GroupManagement() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Crear Nuevo Grupo</DialogTitle>
+              <DialogDescription>
+                Crea un nuevo grupo para organizar a los operarios.
+              </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <div className="space-y-2">
@@ -377,6 +380,9 @@ export default function GroupManagement() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Editar Grupo</DialogTitle>
+            <DialogDescription>
+              Modifica la información del grupo seleccionado.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -427,6 +433,9 @@ export default function GroupManagement() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Añadir Miembros al Grupo</DialogTitle>
+            <DialogDescription>
+              Selecciona los usuarios que quieres añadir al grupo.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">

@@ -65,16 +65,12 @@ export default function MyTasksPage() {
   const loadTasks = async () => {
     try {
       const { data, error } = await supabase
-        .from('task_notifications')
-        .select(`
-          *,
-          profile:profiles(full_name, phone)
-        `)
-        .eq('access_token', token)
-        .single();
+        .rpc('get_tasks_by_token', { p_token: token });
 
       if (error) {
-        if (error.code === 'PGRST116') {
+        if (error.message.includes('Rate limit exceeded')) {
+          toast.error("Demasiadas solicitudes. Inténtalo de nuevo en un minuto.");
+        } else if (error.message.includes('Enlace no válido')) {
           toast.error("Enlace no válido o expirado");
         } else {
           throw error;
@@ -82,28 +78,27 @@ export default function MyTasksPage() {
         return;
       }
 
+      if (!data || data.length === 0) {
+        toast.error("Enlace no válido o expirado");
+        return;
+      }
+
+      const notification = data[0];
+
       // Cargar las tareas asociadas
       const { data: tasks, error: tasksError } = await supabase
         .from('detailed_tasks')
         .select('*')
-        .in('id', data.task_ids)
+        .in('id', notification.task_ids)
         .order('start_date', { ascending: true });
 
       if (tasksError) throw tasksError;
 
       setNotificationData({
-        profile: data.profile,
-        plan_date: data.plan_date,
+        profile: notification.profile,
+        plan_date: notification.plan_date,
         tasks: tasks || []
       });
-
-      // Marcar como visto
-      if (!data.viewed_at) {
-        await supabase
-          .from('task_notifications')
-          .update({ viewed_at: new Date().toISOString() })
-          .eq('id', data.id);
-      }
 
     } catch (error) {
       console.error('Error loading tasks:', error);

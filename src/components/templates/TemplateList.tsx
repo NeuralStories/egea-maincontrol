@@ -81,11 +81,11 @@ export const TemplateList = () => {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-semibold">Plantillas</h2>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setDialogOpen(true)}>
+    <div className="space-y-4 p-4 sm:p-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <h2 className="text-xl sm:text-2xl font-semibold">Plantillas</h2>
+        <div className="flex gap-2 w-full sm:w-auto">
+          <Button variant="outline" onClick={() => setDialogOpen(true)} size="sm" className="sm:size-default flex-1 sm:flex-none">
             <Plus className="mr-2 h-4 w-4" />
             Nueva Plantilla
           </Button>
@@ -96,11 +96,11 @@ export const TemplateList = () => {
         {templates.map((template) => (
           <AccordionItem value={template.id} key={template.id}>
             <AccordionTrigger>
-              <div className="flex justify-between items-center w-full pr-4">
-                <div className="flex flex-col items-start">
-                  <span className="text-lg font-semibold">{template.name}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground">{template.template_type}</span>
+              <div className="flex justify-between items-center w-full pr-2 sm:pr-4">
+                <div className="flex flex-col items-start flex-1">
+                  <span className="text-base sm:text-lg font-semibold truncate w-full">{template.name}</span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs sm:text-sm text-muted-foreground">{template.template_type}</span>
                     {template.category && (
                       <Badge variant="secondary" className="text-xs">
                         {template.category}
@@ -108,23 +108,20 @@ export const TemplateList = () => {
                     )}
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={(e) => { e.stopPropagation(); handleEdit(template); }}
+                <div className="flex gap-1 sm:gap-2" onClick={(e) => e.stopPropagation()}>
+                  <div
+                    className="inline-flex items-center justify-center gap-1 sm:gap-2 whitespace-nowrap rounded-md text-xs sm:text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 px-2 sm:h-9 sm:px-3 cursor-pointer"
+                    onClick={() => handleEdit(template)}
                   >
-                    <Edit className="mr-2 h-4 w-4" />
-                    Editar
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-8 w-8 text-destructive/70 hover:text-destructive"
-                    onClick={(e) => { e.stopPropagation(); handleDelete(template.id); }}
+                    <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
+                    <span className="hidden sm:inline">Editar</span>
+                  </div>
+                  <div
+                    className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-7 w-7 sm:h-8 sm:w-8 text-destructive/70 hover:text-destructive cursor-pointer"
+                    onClick={() => handleDelete(template.id)}
                   >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                    <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
+                  </div>
                 </div>
               </div>
             </AccordionTrigger>

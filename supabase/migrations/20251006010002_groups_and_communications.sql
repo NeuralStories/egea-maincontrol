@@ -342,7 +342,7 @@ GRANT EXECUTE ON FUNCTION public.get_user_groups TO authenticated;
 
 -- Función para verificar permisos de usuario
 CREATE OR REPLACE FUNCTION public.has_permission(user_role TEXT, page TEXT, permission TEXT)
-RETURNS BOOLEAN AS $$
+RETURNS BOOLEAN AS $
 DECLARE
   has_perm BOOLEAN := false;
 BEGIN
@@ -353,11 +353,11 @@ BEGIN
     ELSE false
   END) INTO has_perm
   FROM public.role_permissions
-  WHERE role = user_role AND page = page;
+  WHERE role = user_role AND public.role_permissions.page = page;
   
   RETURN COALESCE(has_perm, false);
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$ LANGUAGE plpgsql SECURITY DEFINER;
 
 GRANT EXECUTE ON FUNCTION public.has_permission TO authenticated;
 

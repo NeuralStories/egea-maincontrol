@@ -69,7 +69,7 @@ export default function DisplayPage({ screenId }: DisplayPageProps) {
         setFields(screenDetails.templates.fields as Field[]);
       }
 
-      const stateFilter = screenDetails.screen_type === 'pendiente' ? 'pendiente' : 'terminado';
+      const stateFilter = screenDetails.screen_type === 'pendiente' ? 'pendiente' : 'acabado';
 
       // Obtener conteo total para paginación
       const { count: total } = await supabase
@@ -97,7 +97,7 @@ export default function DisplayPage({ screenId }: DisplayPageProps) {
       console.error("Error loading data:", error);
       setIsOnline(false);
     }
-  }, [id]);
+  }, [id, currentPage]);
   
   useEffect(() => {
     const setupInterval = () => {

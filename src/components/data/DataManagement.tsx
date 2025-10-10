@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,6 @@ import { useScreens, useScreenData, useUpdateScreenData, useDeleteScreenData, us
 import { Task } from "@/types"; // Tarea 4.2
 import { DoubleConfirmDialog } from "@/components/ui/double-confirm-dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { SCREEN_GROUPS } from "@/lib/constants";
 import { TaskStateBadge, StatusBadge } from "@/components/badges";
 
 type TemplateField = {
@@ -39,6 +38,8 @@ export const DataManagement = () => {
     next_screen_id: ""
   });
   const [availableTemplates, setAvailableTemplates] = useState<Array<{id: string; name: string}>>([]);
+  const [availableGroups, setAvailableGroups] = useState<string[]>([]);
+  const [newGroupName, setNewGroupName] = useState("");
   const [deleteScreenDialogOpen, setDeleteScreenDialogOpen] = useState(false);
   const [screenToDelete, setScreenToDelete] = useState<string | null>(null);
   
@@ -55,13 +56,36 @@ export const DataManagement = () => {
         .from("templates")
         .select("*")
         .order("name");
-      
+
       if (error) throw error;
       setAvailableTemplates(data || []);
     } catch (error) {
       console.error("Error loading templates:", error);
     }
   };
+
+  // Cargar grupos disponibles
+  const loadGroups = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("screens")
+        .select("screen_group")
+        .not("screen_group", "is", null);
+
+      if (error) throw error;
+
+      // Obtener grupos únicos
+      const uniqueGroups = [...new Set(data?.map(s => s.screen_group).filter(Boolean) as string[])];
+      setAvailableGroups(uniqueGroups.sort());
+    } catch (error) {
+      console.error("Error loading groups:", error);
+    }
+  };
+
+  // Cargar grupos al iniciar
+  useEffect(() => {
+    loadGroups();
+  }, []);
 
   // Crear nueva pantalla
   const handleCreateScreen = async () => {
@@ -94,6 +118,7 @@ export const DataManagement = () => {
         next_screen_id: ""
       });
       refetchScreens();
+      loadGroups(); // Recargar grupos
     } catch (error) {
       toast.error("Error al crear la pantalla");
       console.error(error);
@@ -103,7 +128,21 @@ export const DataManagement = () => {
   // Cargar plantillas al abrir el diálogo
   const handleOpenCreateDialog = () => {
     loadTemplates();
+    loadGroups();
     setCreateScreenDialogOpen(true);
+  };
+
+  // Añadir nuevo grupo
+  const handleAddNewGroup = () => {
+    if (newGroupName.trim() && !availableGroups.includes(newGroupName.trim())) {
+      const updatedGroups = [...availableGroups, newGroupName.trim()].sort();
+      setAvailableGroups(updatedGroups);
+      setNewScreenData(prev => ({ ...prev, screen_group: newGroupName.trim() }));
+      setNewGroupName("");
+      toast.success(`Grupo "${newGroupName.trim()}" agregado`);
+    } else if (availableGroups.includes(newGroupName.trim())) {
+      toast.error("Este grupo ya existe");
+    }
   };
 
   const { dataList = [], templateFields = [] } = screenInfo || {};
@@ -288,21 +327,33 @@ export const DataManagement = () => {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {Object.values(SCREEN_GROUPS).map(group => (
+                      {availableGroups.map(group => (
                         <SelectItem key={group} value={group}>{group}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  <div className="flex gap-2 mt-2">
+                    <Input
+                      placeholder="Nombre del nuevo grupo"
+                      value={newGroupName}
+                      onChange={(e) => setNewGroupName(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && handleAddNewGroup()}
+                    />
+                    <Button type="button" variant="outline" onClick={handleAddNewGroup} size="sm">
+                      <Plus className="h-4 w-4 mr-1" />
+                      Añadir
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="template">Plantilla (Opcional)</Label>
-                  <Select value={newScreenData.template_id} onValueChange={(value) => setNewScreenData(prev => ({ ...prev, template_id: value }))}>
+                  <Select value={newScreenData.template_id || "none"} onValueChange={(value) => setNewScreenData(prev => ({ ...prev, template_id: value === "none" ? "" : value }))}>
                     <SelectTrigger>
                       <SelectValue placeholder="Selecciona una plantilla" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Sin plantilla</SelectItem>
+                      <SelectItem value="none">Sin plantilla</SelectItem>
                       {availableTemplates.map(template => (
                         <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>
                       ))}

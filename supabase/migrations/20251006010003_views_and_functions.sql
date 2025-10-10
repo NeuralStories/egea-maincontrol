@@ -510,46 +510,55 @@ RETURNS TABLE (
   completion_rate NUMERIC
 ) AS $$
 DECLARE
-  v_date_from DATE := COALESCE(p_date_from, CURRENT_DATE - INTERVAL '30 days');
-  v_date_to DATE := COALESCE(p_date_to, CURRENT_DATE);
+  v_date_condition TEXT := '';
   v_total BIGINT;
   v_completed BIGINT;
 BEGIN
-  -- Contar tareas en el rango de fechas
-  SELECT COUNT(*) INTO v_total
-  FROM public.screen_data sd
-  JOIN public.screens s ON sd.screen_id = s.id
-  WHERE s.is_active = true
-    AND sd.start_date BETWEEN v_date_from AND v_date_to;
-  
+  -- Si no se especifican fechas, contar todas las tareas activas
+  IF p_date_from IS NULL AND p_date_to IS NULL THEN
+    v_date_condition := '';
+  ELSE
+    v_date_condition := format(' AND sd.start_date BETWEEN %L AND %L',
+      COALESCE(p_date_from, CURRENT_DATE - INTERVAL '30 days'),
+      COALESCE(p_date_to, CURRENT_DATE));
+  END IF;
+
+  -- Contar tareas activas (no completadas)
+  EXECUTE format('
+    SELECT COUNT(*)
+    FROM public.screen_data sd
+    JOIN public.screens s ON sd.screen_id = s.id
+    WHERE s.is_active = true
+    AND sd.state != ''terminado''%s', v_date_condition) INTO v_total;
+
   -- Contar tareas completadas
-  SELECT COUNT(*) INTO v_completed
-  FROM public.screen_data sd
-  JOIN public.screens s ON sd.screen_id = s.id
-  WHERE s.is_active = true
-    AND sd.start_date BETWEEN v_date_from AND v_date_to
-    AND sd.state = 'terminado';
-  
+  EXECUTE format('
+    SELECT COUNT(*)
+    FROM public.screen_data sd
+    JOIN public.screens s ON sd.screen_id = s.id
+    WHERE s.is_active = true
+    AND sd.state = ''terminado''%s', v_date_condition) INTO v_completed;
+
   RETURN QUERY SELECT
-    v_total AS total_tasks,
+    (v_total + v_completed) AS total_tasks,
     v_completed AS completed_tasks,
-    (v_total - v_completed) AS pending_tasks,
+    v_total AS pending_tasks,
     (
       SELECT COUNT(*)
       FROM public.screen_data sd
       JOIN public.screens s ON sd.screen_id = s.id
       WHERE s.is_active = true
-        AND sd.start_date BETWEEN v_date_from AND v_date_to
         AND sd.state = 'urgente'
+        AND (p_date_from IS NULL AND p_date_to IS NULL OR sd.start_date BETWEEN COALESCE(p_date_from, CURRENT_DATE - INTERVAL '30 days') AND COALESCE(p_date_to, CURRENT_DATE))
     ) AS urgent_tasks,
     (
       SELECT COUNT(*)
       FROM public.screen_data sd
       JOIN public.screens s ON sd.screen_id = s.id
       WHERE s.is_active = true
-        AND sd.start_date BETWEEN v_date_from AND v_date_to
         AND sd.end_date < CURRENT_DATE
         AND sd.state != 'terminado'
+        AND (p_date_from IS NULL AND p_date_to IS NULL OR sd.start_date BETWEEN COALESCE(p_date_from, CURRENT_DATE - INTERVAL '30 days') AND COALESCE(p_date_to, CURRENT_DATE))
     ) AS overdue_tasks,
     (
       SELECT COUNT(DISTINCT p.id)
@@ -562,7 +571,7 @@ BEGIN
       WHERE is_active = true
     ) AS active_vehicles,
     CASE
-      WHEN v_total > 0 THEN ROUND((v_completed::NUMERIC / v_total::NUMERIC) * 100, 2)
+      WHEN (v_total + v_completed) > 0 THEN ROUND((v_completed::NUMERIC / (v_total + v_completed)::NUMERIC) * 100, 2)
       ELSE 0
     END AS completion_rate;
 END;

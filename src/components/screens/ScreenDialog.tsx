@@ -46,6 +46,7 @@ export const ScreenDialog = ({ open, onOpenChange, onClose, screen, allScreens }
 
   useEffect(() => {
     if (open) {
+      console.log('Dialog opened with screen:', screen);
       loadTemplates();
       setFormData({
         name: screen?.name || '',
@@ -114,7 +115,7 @@ export const ScreenDialog = ({ open, onOpenChange, onClose, screen, allScreens }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{screen ? "Editar Pantalla" : "Nueva Pantalla"}</DialogTitle>
           <DialogDescription>
@@ -135,12 +136,12 @@ export const ScreenDialog = ({ open, onOpenChange, onClose, screen, allScreens }
           
           <div className="space-y-2">
             <Label htmlFor="screen_group">Grupo de Pantallas</Label>
-            <Select value={formData.screen_group || ""} onValueChange={(val) => handleSelectChange('screen_group', val)}>
+            <Select value={formData.screen_group || "none"} onValueChange={(val) => handleSelectChange('screen_group', val === "none" ? "" : val)}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecciona un grupo" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Sin grupo</SelectItem>
+                <SelectItem value="none">Sin grupo</SelectItem>
                 {Object.values(SCREEN_GROUPS).map(group => (
                   <SelectItem key={group} value={group}>{group}</SelectItem>
                 ))}

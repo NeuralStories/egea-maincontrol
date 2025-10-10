@@ -215,22 +215,58 @@ export default function SettingsPage() {
                       size="sm"
                       variant="outline"
                       onClick={async () => {
-                        if (!avatarFile) return;
+                        if (!avatarFile || !profile) return;
                         
                         try {
+                          // Validar tamaño del archivo (máx 2MB)
+                          if (avatarFile.size > 2 * 1024 * 1024) {
+                            toast.error('El archivo es demasiado grande. Máximo 2MB');
+                            return;
+                          }
+
+                          // Validar tipo de archivo
+                          const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+                          if (!validTypes.includes(avatarFile.type)) {
+                            toast.error('Formato no válido. Use JPG, PNG o WEBP');
+                            return;
+                          }
+
                           const fileExt = avatarFile.name.split('.').pop();
-                          const fileName = `${profile?.id}-${Date.now()}.${fileExt}`;
+                          const fileName = `${profile.id}/${Date.now()}.${fileExt}`;
                           
-                          const { data, error } = await supabase.storage
+                          // Eliminar avatar anterior si existe
+                          if (profile.avatar_url) {
+                            try {
+                              const oldFileName = profile.avatar_url.split('/').pop();
+                              if (oldFileName) {
+                                await supabase.storage
+                                  .from('avatars')
+                                  .remove([`${profile.id}/${oldFileName}`]);
+                              }
+                            } catch (err) {
+                              console.log('No se pudo eliminar el avatar anterior:', err);
+                            }
+                          }
+                          
+                          // Subir nuevo avatar
+                          const { data, error: uploadError } = await supabase.storage
                             .from('avatars')
-                            .upload(fileName, avatarFile);
+                            .upload(fileName, avatarFile, {
+                              cacheControl: '3600',
+                              upsert: true
+                            });
                           
-                          if (error) throw error;
+                          if (uploadError) {
+                            console.error('Upload error:', uploadError);
+                            throw new Error(uploadError.message || 'Error al subir el archivo');
+                          }
                           
+                          // Obtener URL pública
                           const { data: { publicUrl } } = supabase.storage
                             .from('avatars')
                             .getPublicUrl(fileName);
                           
+                          // Actualizar perfil con nueva URL
                           await updateProfileMutation.mutateAsync({
                             ...profile,
                             avatar_url: publicUrl
@@ -238,14 +274,15 @@ export default function SettingsPage() {
                           
                           setAvatarFile(null);
                           setAvatarPreview('');
-                          toast.success('Avatar actualizado');
-                        } catch (error) {
-                          toast.error('Error al subir avatar');
+                          toast.success('Avatar actualizado correctamente');
+                        } catch (error: any) {
+                          console.error('Error completo:', error);
+                          toast.error(error.message || 'Error al subir avatar. Verifica que el bucket "avatars" exista en Supabase Storage.');
                         }
                       }}
                       disabled={!avatarFile || updateProfileMutation.isPending}
                     >
-                      Subir Avatar
+                      {updateProfileMutation.isPending ? 'Subiendo...' : 'Subir Avatar'}
                     </Button>
                   </div>
                 </div>

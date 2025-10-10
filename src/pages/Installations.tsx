@@ -19,7 +19,9 @@ import { Plus, User, Car, Share2, Download, Users, MessageSquare, Send } from 'l
 import { DailyTaskTable } from '@/components/installations/DailyTaskTable';
 import { DraggableSidebarItem } from '@/components/installations/DraggableSidebarItem';
 import { TaskDialog } from '@/components/installations/TaskDialog';
-import { useTasksByDate, useUpdateTaskOrder, useAssignToTask, useCreateSharedPlan, useUsers, useVehicles } from '@/hooks/use-supabase';
+import { useAdminData } from '@/hooks/use-admin-data';
+import { useTasksByDate, useUpdateTaskOrder, useAssignToTask, useCreateSharedPlan } from '@/hooks/use-supabase';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { UserDialog } from '@/components/users/UserDialog';
@@ -27,13 +29,8 @@ import { VehicleBadge, StatusBadge } from '@/components/badges';
 import { Badge } from '@/components/ui/badge';
 
 export default function InstallationsPage() {
-  const { data: users = [], refetch: refetchUsers } = useUsers();
-  const { data: vehicles = [], refetch: refetchVehicles } = useVehicles();
-
-  const onDataUpdate = () => {
-    refetchUsers();
-    refetchVehicles();
-  };
+   const { users, vehicles, fetchData: onDataUpdate } = useAdminData();
+   const isMobile = useIsMobile();
 
   const location = useLocation();
   const queryParams = new URLSearchParams(location.search);
@@ -41,7 +38,8 @@ export default function InstallationsPage() {
   const initialDate = dateFromQuery ? dayjs(dateFromQuery).toDate() : new Date();
 
   const [date, setDate] = useState<Date | undefined>(initialDate);
-  const [activeDays, setActiveDays] = useState<Date[]>([]);
+  const [daysWithPendingTasks, setDaysWithPendingTasks] = useState<Date[]>([]);
+  const [daysWithTasks, setDaysWithTasks] = useState<Date[]>([]);
   
   const { data: tasks = [], isLoading: loadingTasks, refetch } = useTasksByDate(date!);
   const updateOrderMutation = useUpdateTaskOrder(date);
@@ -77,30 +75,37 @@ export default function InstallationsPage() {
           const today = new Date();
           today.setHours(0, 0, 0, 0);
 
-          const daysWithTasks = new Map<string, { hasPending: boolean; isToday: boolean }>();
+          const daysWithDataMap = new Map<string, { hasPending: boolean; hasTasks: boolean }>();
 
           recentTasks.forEach((task) => {
             const taskDate = new Date(task.start_date);
             taskDate.setHours(0, 0, 0, 0);
             const dateKey = format(taskDate, "yyyy-MM-dd");
 
-            const isToday = taskDate.getTime() === today.getTime();
             const isPast = taskDate < today;
             const isPending = task.state !== 'terminado' && task.screen_group === 'Instalaciones';
 
+            if (!daysWithDataMap.has(dateKey)) {
+              daysWithDataMap.set(dateKey, { hasPending: false, hasTasks: false });
+            }
+
+            daysWithDataMap.get(dateKey)!.hasTasks = true;
+
             if (isPast && isPending) {
-              daysWithTasks.set(dateKey, { hasPending: true, isToday: false });
-            } else if (isToday) {
-              daysWithTasks.set(dateKey, { hasPending: false, isToday: true });
+              daysWithDataMap.get(dateKey)!.hasPending = true;
             }
           });
 
-          const activeDays = Array.from(daysWithTasks.entries()).map(([dateStr]) => {
-            const date = new Date(dateStr + "T00:00:00");
-            return date;
-          });
+          const pendingDays = Array.from(daysWithDataMap.entries())
+            .filter(([, { hasPending }]) => hasPending)
+            .map(([dateStr]) => new Date(dateStr + "T00:00:00"));
 
-          setActiveDays(activeDays);
+          const taskDays = Array.from(daysWithDataMap.entries())
+            .filter(([, { hasTasks }]) => hasTasks)
+            .map(([dateStr]) => new Date(dateStr + "T00:00:00"));
+
+          setDaysWithPendingTasks(pendingDays);
+          setDaysWithTasks(taskDays);
         }
       } catch (error) {
         console.error("Error fetching calendar data:", error);
@@ -122,25 +127,65 @@ export default function InstallationsPage() {
 
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
-    if (!over) return;
+
+    // Always clear dragged item
+    setDraggedItem(null);
+
+    if (!over) {
+      return;
+    }
 
     const activeIsDraggableItem = active.id.toString().startsWith('sidebar-item-');
     const overIsTaskRow = tasks.some(t => t.id === over.id);
 
     if (activeIsDraggableItem && overIsTaskRow) {
+      // Handle assignment of users/vehicles to tasks
       const { type, item } = active.data.current as { type: string; item: Profile | Vehicle };
       const taskId = over.id.toString();
-      assignToTaskMutation.mutate({ taskId, itemId: item.id, type: type as 'user' | 'vehicle' });
+      console.log('Assigning', type, item.id, 'to task', taskId);
+      assignToTaskMutation.mutate(
+        { taskId, itemId: item.id, type: type as 'user' | 'vehicle' },
+        {
+          onSuccess: () => {
+            console.log('Assignment successful');
+            refetch(); // Force refetch to update UI immediately
+          },
+          onError: (error) => {
+            console.error('Assignment failed:', error);
+            toast.error(`Error al asignar ${type === 'user' ? 'operario' : 'vehículo'}`);
+          }
+        }
+      );
     }
     else if (active.id !== over.id) {
+      // Handle task reordering with optimistic updates
       const oldIndex = tasks.findIndex((t) => t.id === active.id);
       const newIndex = tasks.findIndex((t) => t.id === over.id);
-      if (oldIndex === -1 || newIndex === -1) return;
 
+      if (oldIndex === -1 || newIndex === -1) {
+        return;
+      }
+
+      // Optimistic update: immediately reorder the local state
       const newTasksOrder = arrayMove(tasks, oldIndex, newIndex);
-      updateOrderMutation.mutate(newTasksOrder);
+
+      // Update local state immediately for better UX
+      // Note: This will be overridden by the query refetch, but provides instant feedback
+      // We need to be careful not to cause infinite re-renders
+
+      // Call the mutation to persist the order
+      updateOrderMutation.mutate(newTasksOrder, {
+        onSuccess: () => {
+          console.log('Task order updated successfully');
+          // The query will refetch automatically due to the mutation
+        },
+        onError: (error) => {
+          console.error('Failed to update task order:', error);
+          toast.error('Error al reordenar tareas');
+          // Note: The UI will be corrected by the next successful query refetch
+        }
+      });
     }
-    setDraggedItem(null);
   };
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -282,31 +327,38 @@ export default function InstallationsPage() {
             </div>
           )}
         </DragOverlay>
-        <div className="flex flex-col lg:flex-row gap-6">
-          <div className="w-full lg:w-64 shrink-0 space-y-6">
+        {/* 2-column responsive grid layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-[350px_1fr] gap-4">
+          {/* Left column: Calendar + Operators + Vehicles */}
+          <div className="space-y-4">
+            {/* Calendar at top left */}
             <Card>
-              <CardContent className="pt-6">
+              <CardContent className="pt-6 flex justify-center">
                 <Calendar
-                  mode="single"
-                  selected={date}
-                  onSelect={setDate}
-                  locale={es}
-                  modifiers={{
-                    today: new Date(),
-                    pastWithPending: (date) => {
-                      const today = new Date();
-                      today.setHours(0, 0, 0, 0);
-                      const dateKey = format(date, "yyyy-MM-dd");
-                      return date < today && activeDays.some(d => format(d, "yyyy-MM-dd") === dateKey);
-                    }
-                  }}
-                  modifiersClassNames={{
-                    today: "bg-orange-500 text-white hover:bg-orange-600 rounded-md font-medium ring-2 ring-orange-300",
-                    pastWithPending: "bg-orange-100 border-2 border-orange-400 text-orange-700 hover:bg-orange-200 rounded-md font-medium",
-                  }}
-                />
+                   mode="single"
+                   selected={date}
+                   onSelect={setDate}
+                   locale={es}
+                   modifiers={{
+                     today: new Date(),
+                     pastWithPending: (date) => {
+                       const today = new Date();
+                       today.setHours(0, 0, 0, 0);
+                       const dateKey = format(date, "yyyy-MM-dd");
+                       return date < today && daysWithPendingTasks.some(d => format(d, "yyyy-MM-dd") === dateKey);
+                     },
+                     hasTasks: daysWithTasks,
+                   }}
+                   modifiersClassNames={{
+                     today: "bg-orange-500 text-white hover:bg-orange-600 rounded-md font-medium ring-2 ring-orange-300",
+                     pastWithPending: "bg-orange-100 border-2 border-orange-400 text-orange-700 hover:bg-orange-200 rounded-md font-medium",
+                     hasTasks: "hasTasks",
+                   }}
+                 />
               </CardContent>
             </Card>
+
+            {/* Operators card below calendar */}
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-base flex items-center gap-2">
@@ -322,9 +374,9 @@ export default function InstallationsPage() {
                       const isOverloaded = tasksCount > 1;
 
                       return (
-                        <div key={user.id} className="group flex items-center gap-2 w-64">
+                        <div key={user.id} className="group flex items-center gap-2">
                           <DraggableSidebarItem item={{...user, tasksCount}}>
-                            <div className={`flex items-center gap-2 px-3 py-2 rounded-md flex-1 ${
+                            <div className={`flex items-center gap-2 px-4 py-2 rounded-md flex-1 ${
                                 user.status === 'activo' ? 'bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300' :
                                 user.status === 'vacaciones' ? 'bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300' :
                                 'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300'
@@ -338,14 +390,14 @@ export default function InstallationsPage() {
                                 </Badge>
                             )}
                           </DraggableSidebarItem>
-                          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                             <Button
                               variant="ghost"
                               size="icon"
                               className="h-6 w-6"
                               onClick={() => handleEditUser(user)}
                             >
-                              <User className="h-3 w-3" />
+                              <User className="h-4 w-4" />
                             </Button>
                           </div>
                         </div>
@@ -355,6 +407,8 @@ export default function InstallationsPage() {
                 </ScrollArea>
               </CardContent>
             </Card>
+
+            {/* Vehicles card below operators */}
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-base flex items-center gap-2">
@@ -381,41 +435,49 @@ export default function InstallationsPage() {
             </Card>
           </div>
 
-          <div className="flex-1 space-y-6">
-             <div className="flex justify-between items-center">
-                <h2 className="text-2xl font-bold">
-                    Planificación para: {date ? dayjs(date).format('dddd, D [de] MMMM') : '...'}
-                </h2>
-                <div className="flex gap-2">
-                    <Button variant="outline" onClick={handleShare}>
-                        <Share2 className="mr-2 h-4 w-4" />Compartir
-                    </Button>
-                    <Button
-                        variant="outline"
-                        onClick={handleSendWhatsApp}
-                        disabled={isSendingWhatsApp || tasks.length === 0}
-                    >
-                        <MessageSquare className="mr-2 h-4 w-4" />
-                        {isSendingWhatsApp ? 'Enviando...' : 'Enviar WhatsApp'}
-                    </Button>
-                    <Button variant="outline">
-                        <Download className="mr-2 h-4 w-4" />Exportar
-                    </Button>
-                    <Button onClick={() => { setSelectedTask(null); setIsTaskDialogOpen(true); }}>
-                        <Plus className="mr-2 h-4 w-4" />Añadir Tarea
-                    </Button>
-                </div>
-             </div>
+          {/* Right column: Planning section at the same level as calendar */}
+          <div className="space-y-4">
+            <div className="flex flex-col gap-4">
+              <h2 className="text-xl sm:text-2xl font-bold">
+                Planificación para: {date ? dayjs(date).format('dddd, D [de] MMMM') : '...'}
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={handleShare} size="sm" className="sm:size-default">
+                  <Share2 className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Compartir</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={handleSendWhatsApp}
+                  disabled={isSendingWhatsApp || tasks.length === 0}
+                  size="sm"
+                  className="sm:size-default"
+                >
+                  <MessageSquare className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">{isSendingWhatsApp ? 'Enviando...' : 'Enviar WhatsApp'}</span>
+                  <span className="sm:hidden">{isSendingWhatsApp ? '...' : 'WA'}</span>
+                </Button>
+                <Button variant="outline" size="sm" className="sm:size-default">
+                  <Download className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Exportar</span>
+                </Button>
+                <Button onClick={() => { setSelectedTask(null); setIsTaskDialogOpen(true); }} size="sm" className="sm:size-default">
+                  <Plus className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Añadir Tarea</span>
+                  <span className="sm:hidden">Nueva</span>
+                </Button>
+              </div>
+            </div>
 
-             <Card>
-                <CardContent className="p-0">
-                   {loadingTasks ? <div className="p-8 text-center">Cargando...</div> : (
-                      <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
-                          <DailyTaskTable tasks={tasks} onEditTask={handleEditTask} onRefresh={refreshData} />
-                      </SortableContext>
-                   )}
-                </CardContent>
-             </Card>
+            <Card>
+              <CardContent className="p-0">
+                {loadingTasks ? <div className="p-8 text-center">Cargando...</div> : (
+                  <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
+                    <DailyTaskTable tasks={tasks} onEditTask={handleEditTask} onRefresh={refreshData} />
+                  </SortableContext>
+                )}
+              </CardContent>
+            </Card>
           </div>
         </div>
       </DndContext>

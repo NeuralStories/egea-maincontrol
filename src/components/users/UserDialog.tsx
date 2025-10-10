@@ -16,14 +16,28 @@ type UserDialogProps = {
 };
 
 export const UserDialog = ({ open, onOpenChange, onSuccess, user }: UserDialogProps) => {
-  const [profile, setProfile] = useState<Partial<Profile>>({ full_name: '', email: '', status: 'activo', role: 'operario' });
+  const [profile, setProfile] = useState<Partial<Profile>>({
+    full_name: '',
+    email: '',
+    phone: '',
+    whatsapp: '',
+    status: 'activo',
+    role: 'operario'
+  });
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (user) {
       setProfile(user);
     } else {
-      setProfile({ full_name: '', email: '', status: 'activo', role: 'operario' });
+      setProfile({
+        full_name: '',
+        email: '',
+        phone: '',
+        whatsapp: '',
+        status: 'activo',
+        role: 'operario'
+      });
     }
   }, [user, open]);
 
@@ -32,7 +46,7 @@ export const UserDialog = ({ open, onOpenChange, onSuccess, user }: UserDialogPr
     setProfile(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSelectChange = (name: keyof Profile, value: 'activo' | 'baja' | 'vacaciones' | 'admin' | 'responsable' | 'operario') => {
+  const handleSelectChange = (name: keyof Profile, value: 'activo' | 'baja' | 'vacaciones' | 'admin' | 'manager' | 'responsable' | 'operario') => {
     setProfile(prev => ({ ...prev, [name]: value }));
   };
 
@@ -50,6 +64,8 @@ export const UserDialog = ({ open, onOpenChange, onSuccess, user }: UserDialogPr
         .update({
           full_name: profile.full_name,
           email: profile.email || null,
+          phone: profile.phone || null,
+          whatsapp: profile.whatsapp || null,
           status: profile.status,
           role: profile.role || 'operario'
         })
@@ -60,6 +76,8 @@ export const UserDialog = ({ open, onOpenChange, onSuccess, user }: UserDialogPr
         .insert({
           full_name: profile.full_name,
           email: profile.email || null,
+          phone: profile.phone || null,
+          whatsapp: profile.whatsapp || null,
           status: profile.status,
           role: profile.role || 'operario'
         }));
@@ -93,6 +111,31 @@ export const UserDialog = ({ open, onOpenChange, onSuccess, user }: UserDialogPr
             <Label htmlFor="email">Email (Opcional)</Label>
             <Input id="email" name="email" type="email" value={profile.email || ''} onChange={handleChange} placeholder="Email para futura invitación" />
           </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="phone">Teléfono</Label>
+              <Input id="phone" name="phone" value={profile.phone || ''} onChange={handleChange} placeholder="+34 600 000 000" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="whatsapp">WhatsApp</Label>
+              <Input id="whatsapp" name="whatsapp" value={profile.whatsapp || ''} onChange={handleChange} placeholder="+34 600 000 000" />
+            </div>
+          </div>
+          {profile.public_url && (
+            <div className="space-y-2">
+              <Label>URL Pública</Label>
+              <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
+                <span className="text-sm text-muted-foreground flex-1 truncate">{profile.public_url}</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.open(profile.public_url, '_blank')}
+                >
+                  Ver
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="role">Rol</Label>
             <Select value={profile.role} onValueChange={(value) => handleSelectChange('role', value as 'admin' | 'responsable' | 'operario')}>

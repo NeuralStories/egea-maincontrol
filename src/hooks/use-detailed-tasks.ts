@@ -306,15 +306,14 @@ export function useDashboardTasks() {
           .order('start_date', { ascending: true })
           .limit(4);
 
-        // Tareas pendientes de Instalaciones
+        // Tareas pendientes de todos los grupos (semáforos)
         const { data: pendingData } = await supabase
           .from('detailed_tasks')
           .select('*')
-          .eq('screen_group', 'Instalaciones')
           .neq('state', 'terminado')
           .order('is_urgent', { ascending: false })
           .order('start_date', { ascending: true })
-          .limit(10);
+          .limit(20);
 
         setConfeccionTasks(confeccionData || []);
         setTapiceriaTasks(tapiceriaData || []);

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Plus, User, Edit, Trash2, Link2, Mail, Phone } from "lucide-react";
+import { Plus, User, Edit, Trash2, Link2, Mail, Phone, MessageCircle, ExternalLink } from "lucide-react";
 import { UserDialog } from "./UserDialog";
 import { Profile } from "@/types";
 import { StatusBadge } from "@/components/badges";
@@ -63,7 +63,13 @@ export const UserList = ({ users, onUsersUpdate }: UserListProps) => {
           {users.map((user) => (
             <div key={user.id} className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors">
               <div className="flex items-center gap-3 flex-1 min-w-0">
-                <User className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+                <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
+                  {user.avatar_url ? (
+                    <img src={user.avatar_url} alt={user.full_name} className="w-full h-full object-cover rounded-full" />
+                  ) : (
+                    <User className="w-6 h-6 text-muted-foreground" />
+                  )}
+                </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-sm truncate">{user.full_name}</p>
                   <div className="flex items-center gap-2 mt-1">
@@ -76,12 +82,33 @@ export const UserList = ({ users, onUsersUpdate }: UserListProps) => {
                         <Mail className="h-3 w-3" />
                         <span className="truncate">{user.email}</span>
                       </div>
-                      {user.phone && (
-                        <div className="flex items-center gap-1">
-                          <Phone className="h-3 w-3" />
-                          <span>{user.phone}</span>
-                        </div>
-                      )}
+                    </div>
+                  )}
+                  <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
+                    {user.phone && (
+                      <div className="flex items-center gap-1">
+                        <Phone className="h-3 w-3" />
+                        <span>{user.phone}</span>
+                      </div>
+                    )}
+                    {user.whatsapp && (
+                      <div className="flex items-center gap-1">
+                        <MessageCircle className="h-3 w-3" />
+                        <span>{user.whatsapp}</span>
+                      </div>
+                    )}
+                  </div>
+                  {user.public_url && (
+                    <div className="flex items-center gap-1 mt-1">
+                      <ExternalLink className="h-3 w-3" />
+                      <a
+                        href={user.public_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary hover:underline"
+                      >
+                        Perfil Público
+                      </a>
                     </div>
                   )}
                 </div>
@@ -96,7 +123,7 @@ export const UserList = ({ users, onUsersUpdate }: UserListProps) => {
                      title="Vincular cuenta de usuario"
                      onClick={() => handleInviteUser(user.email!)}
                    >
-                      <Link2 className="h-4 w-4 text-blue-500" />
+                      <Link2 className="h-4 w-4" />
                    </Button>
                 )}
                 <Button

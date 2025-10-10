@@ -28,7 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useState } from "react";
-import { subDays, format, parseISO } from "date-fns";
+import { subDays, format, parseISO, isSameDay } from "date-fns";
 import { es } from 'date-fns/locale';
 import { toast } from "sonner";
 import { TaskDetailsDialog } from "@/components/tasks/TaskDetailsDialog";
@@ -36,6 +36,7 @@ import { useNavigate } from "react-router-dom";
 import { StatusBadge, VehicleBadge, TaskStateBadge } from "@/components/badges";
 import { useDashboardTasks, useDashboardStats } from "@/hooks/use-detailed-tasks";
 import { useUsers, useVehicles } from "@/hooks/use-supabase";
+import { useIsMobile } from "@/hooks/use-mobile";
 import type { DetailedTask } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 
@@ -57,16 +58,18 @@ interface SimpleVehicle {
 
 export default function AdminPage() {
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const [activeDays, setActiveDays] = useState<Date[]>([]);
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [selectedTask, setSelectedTask] = useState<DetailedTask | null>(null);
-  
+
   // Usar hooks personalizados para datos del dashboard
   const { confeccionTasks, tapiceriaTasks, pendingTasks, loading: tasksLoading } = useDashboardTasks();
   const { stats, loading: statsLoading } = useDashboardStats();
   const { data: users = [] } = useUsers();
   const { data: vehicles = [] } = useVehicles();
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
-  const [taskFilter, setTaskFilter] = useState<'all' | 'instalaciones' | 'confeccion' | 'tapiceria'>('instalaciones');
+  const [taskFilter, setTaskFilter] = useState<'all' | 'instalaciones' | 'confeccion' | 'tapiceria'>('all');
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
   const [currentUser, setCurrentUser] = useState<SimpleProfile | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -162,7 +165,7 @@ export default function AdminPage() {
 
   const handleArchiveTask = async (taskId: string) => {
     try {
-      const { error } = await supabase.rpc('archive_completed_tasks', {
+      const { data, error } = await supabase.rpc('archive_completed_tasks', {
         p_days_old: 0 // Forzar archivado inmediato
       });
 
@@ -172,7 +175,12 @@ export default function AdminPage() {
         return;
       }
 
-      toast.success('Tarea archivada correctamente');
+      if (data && data.length > 0) {
+        const { archived_count, message } = data[0];
+        toast.success(`Tarea archivada: ${message}`);
+      } else {
+        toast.success('Tarea archivada correctamente');
+      }
     } catch (error) {
       console.error('Error archiving task:', error);
       toast.error('Error al archivar la tarea');
@@ -188,12 +196,23 @@ export default function AdminPage() {
     navigate('/admin/installations', { state: { editTaskId: taskId } });
   };
 
-  // Filtrar tareas según la categoría seleccionada
+  // Filtrar tareas según la categoría seleccionada y fecha
   const filteredTasks = pendingTasks.filter(task => {
-    if (taskFilter === 'all') return true;
-    if (taskFilter === 'confeccion') return task.screen_group === 'Confección';
-    if (taskFilter === 'tapiceria') return task.screen_group === 'Tapicería';
-    return task.screen_group === 'Instalaciones';
+    // Filtro por categoría
+    let categoryMatch = false;
+    if (taskFilter === 'all') categoryMatch = true;
+    else if (taskFilter === 'confeccion') categoryMatch = task.screen_group === 'Confección';
+    else if (taskFilter === 'tapiceria') categoryMatch = task.screen_group === 'Tapicería';
+    else if (taskFilter === 'instalaciones') categoryMatch = task.screen_group === 'Instalaciones';
+
+    // Filtro por fecha si hay una fecha seleccionada
+    let dateMatch = true;
+    if (selectedDate) {
+      const taskDate = new Date(task.start_date + 'T00:00:00');
+      dateMatch = isSameDay(taskDate, selectedDate);
+    }
+
+    return categoryMatch && dateMatch;
   });
 
   return (
@@ -247,313 +266,475 @@ export default function AdminPage() {
           </DropdownMenu>
         </div>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <Card>
+      {/* Responsive Dashboard Layout */}
+      <div className="space-y-6">
+        {/* Metrics Cards - Responsive Grid */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Tareas Totales</CardTitle>
-                <CalendarCheck className="h-4 w-4 text-muted-foreground" />
+              <CardTitle className="text-sm font-medium">Tareas Totales</CardTitle>
+              <CalendarCheck className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-                <div className="text-lg font-bold">{stats?.total_tasks || 0}</div>
-                <p className="text-sm text-muted-foreground">Tareas en el sistema</p>
+              <div className="text-2xl font-bold">
+                {statsLoading ? (
+                  <div className="animate-pulse bg-muted h-8 w-12 rounded"></div>
+                ) : (
+                  stats?.total_tasks || 0
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">Tareas en el sistema</p>
             </CardContent>
-        </Card>
-        <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Usuarios Activos</CardTitle>
-                 <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-                <div className="text-lg font-bold">{stats?.active_users || 0}</div>
-                <p className="text-sm text-muted-foreground">Operarios actualmente activos</p>
-            </CardContent>
-        </Card>
-        <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Vehículos Disponibles</CardTitle>
-                 <Car className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-                <div className="text-lg font-bold">{stats?.active_vehicles || 0}</div>
-                <p className="text-sm text-muted-foreground">Total de vehículos registrados</p>
-            </CardContent>
-        </Card>
-        <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Tareas Pendientes</CardTitle>
-                 <ClipboardList className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-                <div className="text-lg font-bold">{stats?.pending_tasks || 0}</div>
-                <p className="text-sm text-muted-foreground">Tareas por completar</p>
-            </CardContent>
-        </Card>
+          </Card>
 
-        <Card className="lg:col-span-2">
-            <CardContent className="pt-6">
-                <Calendar
-                    mode="multiple"
-                    selected={activeDays}
-                    onSelect={() => {}}
-                    numberOfMonths={2}
-                    defaultMonth={subDays(new Date(), 30)}
-                    locale={es}
-                    className="rounded-lg w-full"
-                    modifiers={{
-                        today: new Date(),
-                        pastWithPending: (date) => {
-                            const today = new Date();
-                            today.setHours(0, 0, 0, 0);
-                            const dateKey = format(date, "yyyy-MM-dd");
-                            return date < today && activeDays.some(d => format(d, "yyyy-MM-dd") === dateKey);
-                        }
-                    }}
-                    modifiersClassNames={{
-                        today: "bg-orange-500 text-white hover:bg-orange-600 rounded-md font-medium ring-2 ring-orange-300", // HOY: Fondo naranja
-                        pastWithPending: "bg-orange-100 border-2 border-orange-400 text-orange-700 hover:bg-orange-200 rounded-md font-medium", // Días pasados con tareas pendientes
-                        default: "hover:bg-muted/50 rounded-md"
-                    }}
-                    classNames={{
-                        months: "flex gap-6 w-full justify-center",
-                        month: "space-y-3 flex-1",
-                        head_cell: "text-muted-foreground font-normal text-xs w-8",
-                        cell: "text-center p-0 h-8 w-8",
-                        day: "h-8 w-8 p-0 font-normal text-xs rounded-md"
-                    }}
-                />
-            </CardContent>
-        </Card>
-        <Card>
-            <CardHeader><CardTitle className="text-base">Confección</CardTitle></CardHeader>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Usuarios Activos</CardTitle>
+              <Users className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
             <CardContent>
+              <div className="text-2xl font-bold">
+                {statsLoading ? (
+                  <div className="animate-pulse bg-muted h-8 w-12 rounded"></div>
+                ) : (
+                  stats?.active_users || 0
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">Operarios activos</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Vehículos</CardTitle>
+              <Car className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {statsLoading ? (
+                  <div className="animate-pulse bg-muted h-8 w-12 rounded"></div>
+                ) : (
+                  stats?.active_vehicles || 0
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">Vehículos registrados</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Pendientes</CardTitle>
+              <ClipboardList className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {statsLoading ? (
+                  <div className="animate-pulse bg-muted h-8 w-12 rounded"></div>
+                ) : (
+                  stats?.pending_tasks || 0
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">Tareas pendientes</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Main Content - Single Row with 4 Columns */}
+        <div className="flex flex-row flex-nowrap gap-6">
+          {/* Calendar Card */}
+          <Card className="flex-1">
+            <CardHeader>
+              <CardTitle className="text-base">Calendario</CardTitle>
+            </CardHeader>
+            <CardContent className="flex justify-center">
+              <Calendar
+                mode="single"
+                selected={selectedDate}
+                onSelect={setSelectedDate}
+                numberOfMonths={isMobile ? 1 : 1}
+                locale={es}
+                className="rounded-lg"
+                modifiers={{
+                  today: new Date(),
+                  hasTasks: activeDays
+                }}
+                modifiersClassNames={{
+                  today: "bg-orange-500 text-white hover:bg-orange-600 rounded-md font-medium ring-2 ring-orange-300",
+                  hasTasks: "hasTasks"
+                }}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Online Users Card */}
+          <Card className="flex-1">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                Usuarios Online
+              </CardTitle>
+              <CardDescription>
+                Operarios actualmente disponibles
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2 max-h-[320px] overflow-y-auto">
+                {users
+                  .filter(user => user.status === 'activo')
+                  .map((user) => (
+                    <div
+                      key={user.id}
+                      className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors"
+                    >
+                      <div className="relative">
+                        <Avatar className="h-9 w-9">
+                          <AvatarImage src={user.avatar_url} alt={user.full_name} />
+                          <AvatarFallback className="text-xs">
+                            {user.full_name?.split(' ').map(n => n[0]).join('').toUpperCase() || 'U'}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-background"></div>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{user.full_name}</p>
+                        <p className="text-xs text-muted-foreground capitalize">{user.role || 'Operario'}</p>
+                      </div>
+                    </div>
+                  ))}
+                {users.filter(user => user.status === 'activo').length === 0 && (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Users className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                    <p className="text-sm">No hay usuarios online</p>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Confección Card */}
+          <Card className="flex-1">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                Confección
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
                 <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead className="text-sm">Número de orden</TableHead>
-                            <TableHead className="text-sm">Tipo</TableHead>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-sm">#</TableHead>
+                      <TableHead className="text-sm">Tipo</TableHead>
+                      <TableHead className="text-sm">Estado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {tasksLoading ? (
+                      Array.from({ length: 3 }).map((_, i) => (
+                        <TableRow key={i}>
+                          <TableCell><div className="animate-pulse bg-muted h-4 w-8 rounded"></div></TableCell>
+                          <TableCell><div className="animate-pulse bg-muted h-4 w-16 rounded"></div></TableCell>
+                          <TableCell><div className="animate-pulse bg-muted h-4 w-20 rounded"></div></TableCell>
                         </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {confeccionTasks.length === 0 ? (
-                            <TableRow>
-                                <TableCell colSpan={2} className="text-center text-muted-foreground">
-                                    No hay tareas de confección
-                                </TableCell>
-                            </TableRow>
-                        ) : (
-                            confeccionTasks.map((task, index) => {
-                                // Colores semáforo según estado
-                                const bgColor =
-                                    task.state === 'urgente' ? 'bg-red-100 dark:bg-red-950' :
-                                    task.state === 'en fabricacion' ? 'bg-orange-100 dark:bg-orange-950' :
-                                    task.state === 'a la espera' ? 'bg-blue-100 dark:bg-blue-950' :
-                                    task.state === 'terminado' ? 'bg-green-100 dark:bg-green-950' :
-                                    '';
+                      ))
+                    ) : confeccionTasks.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
+                          No hay tareas de confección
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      confeccionTasks.map((task, index) => {
+                        const statusColor =
+                          task.state === 'urgente' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' :
+                          task.state === 'en fabricacion' ? 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200' :
+                          task.state === 'a la espera' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200' :
+                          task.state === 'terminado' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' :
+                          'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200';
 
-                                return (
-                                    <TableRow key={task.id} className={bgColor}>
-                                        <TableCell className="text-sm font-medium">#{index + 1}</TableCell>
-                                        <TableCell className="text-sm">{String((task.data as Record<string, unknown>)?.tipo || task.site || 'N/A')}</TableCell>
-                                    </TableRow>
-                                );
-                            })
-                        )}
-                    </TableBody>
+                        return (
+                          <TableRow key={task.id}>
+                            <TableCell className="text-sm font-medium">#{index + 1}</TableCell>
+                            <TableCell className="text-sm">
+                              {String((task.data as Record<string, unknown>)?.tipo || task.site || 'N/A')}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary" className={statusColor}>
+                                {task.state}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
                 </Table>
+              </div>
             </CardContent>
-        </Card>
-        <Card>
-            <CardHeader><CardTitle className="text-base">Tapicería</CardTitle></CardHeader>
+          </Card>
+
+          {/* Tapicería Card */}
+          <Card className="flex-1">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <div className="w-3 h-3 bg-purple-500 rounded-full"></div>
+                Tapicería
+              </CardTitle>
+            </CardHeader>
             <CardContent>
-                    <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead className="text-sm">Número de orden</TableHead>
-                            <TableHead className="text-sm">Gestor</TableHead>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-sm">#</TableHead>
+                      <TableHead className="text-sm">Gestor</TableHead>
+                      <TableHead className="text-sm">Estado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {tasksLoading ? (
+                      Array.from({ length: 3 }).map((_, i) => (
+                        <TableRow key={i}>
+                          <TableCell><div className="animate-pulse bg-muted h-4 w-8 rounded"></div></TableCell>
+                          <TableCell><div className="animate-pulse bg-muted h-4 w-16 rounded"></div></TableCell>
+                          <TableCell><div className="animate-pulse bg-muted h-4 w-20 rounded"></div></TableCell>
                         </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {tapiceriaTasks.length === 0 ? (
-                            <TableRow>
-                                <TableCell colSpan={2} className="text-center text-muted-foreground">
-                                    No hay tareas de tapicería
-                                </TableCell>
-                            </TableRow>
-                        ) : (
-                            tapiceriaTasks.map((task, index) => {
-                                // Lógica de colores especial para Tapicería
-                                const bgColor =
-                                    task.state === 'en fabricacion' ? 'bg-purple-100 dark:bg-purple-950' :
-                                    task.state === 'a la espera' ? 'bg-yellow-100 dark:bg-yellow-950' :
-                                    '';
+                      ))
+                    ) : tapiceriaTasks.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
+                          No hay tareas de tapicería
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      tapiceriaTasks.map((task, index) => {
+                        const statusColor =
+                          task.state === 'en fabricacion' ? 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200' :
+                          task.state === 'a la espera' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200' :
+                          'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200';
 
-                                // Para pendientes: mostrar fecha en lugar de color
-                                const displayContent = task.state === 'pendiente'
-                                    ? format(new Date(task.created_at), 'dd/MM/yyyy')
-                                    : String((task.data as Record<string, unknown>)?.gestor || 'N/A');
+                        const displayContent = task.state === 'pendiente'
+                          ? format(new Date(task.created_at), 'dd/MM/yyyy')
+                          : String((task.data as Record<string, unknown>)?.gestor || 'N/A');
 
-                                return (
-                                    <TableRow key={task.id} className={bgColor}>
-                                        <TableCell className="text-sm font-medium">#{index + 1}</TableCell>
-                                        <TableCell className="text-sm">{displayContent}</TableCell>
-                                    </TableRow>
-                                );
-                            })
-                        )}
-                    </TableBody>
+                        return (
+                          <TableRow key={task.id}>
+                            <TableCell className="text-sm font-medium">#{index + 1}</TableCell>
+                            <TableCell className="text-sm">{displayContent}</TableCell>
+                            <TableCell>
+                              <Badge variant="secondary" className={statusColor}>
+                                {task.state}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
                 </Table>
+              </div>
             </CardContent>
-        </Card>
+          </Card>
+        </div>
       </div>
 
+      {/* Pending Tasks Section - Full Width */}
       <Card>
         <CardHeader>
-            <div className="flex items-center justify-between">
-                <div>
-                    <CardTitle className="text-base">Tareas Pendientes</CardTitle>
-                    <CardDescription className="text-sm">Un vistazo a las tareas de instalaciones pendientes.</CardDescription>
-                </div>
-                <Select value={taskFilter} onValueChange={(value: 'all' | 'confeccion' | 'tapiceria') => setTaskFilter(value)}>
-                    <SelectTrigger className="w-[180px]">
-                        <Filter className="mr-2 h-4 w-4" />
-                        <SelectValue placeholder="Filtrar por..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Todas</SelectItem>
-                        <SelectItem value="confeccion">Confección</SelectItem>
-                        <SelectItem value="tapiceria">Tapicería</SelectItem>
-                    </SelectContent>
-                </Select>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <CardTitle className="text-lg">Tareas Pendientes</CardTitle>
+              <CardDescription>
+                {selectedDate
+                  ? `Tareas para el ${format(selectedDate, "d 'de' MMMM 'de' yyyy", { locale: es })}`
+                  : 'Todas las tareas pendientes del sistema'
+                }
+              </CardDescription>
             </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Select value={taskFilter} onValueChange={(value: 'all' | 'instalaciones' | 'confeccion' | 'tapiceria') => setTaskFilter(value)}>
+                <SelectTrigger className="w-full sm:w-[180px]">
+                  <Filter className="mr-2 h-4 w-4" />
+                  <SelectValue placeholder="Filtrar por..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas</SelectItem>
+                  <SelectItem value="instalaciones">Instalaciones</SelectItem>
+                  <SelectItem value="confeccion">Confección</SelectItem>
+                  <SelectItem value="tapiceria">Tapicería</SelectItem>
+                </SelectContent>
+              </Select>
+              {selectedDate && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedDate(undefined)}
+                  className="whitespace-nowrap"
+                >
+                  Limpiar filtro
+                </Button>
+              )}
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
+          <div className="overflow-x-auto">
             <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead className="w-12">
-                            <Checkbox
-                                checked={selectedTaskIds.size === filteredTasks.length && filteredTasks.length > 0}
-                                onCheckedChange={(checked) => {
-                                    if (checked) {
-                                        setSelectedTaskIds(new Set(filteredTasks.map(t => t.id)));
-                                    } else {
-                                        setSelectedTaskIds(new Set());
-                                    }
-                                }}
-                            />
-                        </TableHead>
-                        <TableHead className="text-sm">Fecha</TableHead>
-                        <TableHead className="text-sm">Operarios</TableHead>
-                        <TableHead className="text-sm">Sitio de Trabajo</TableHead>
-                        <TableHead className="text-sm">Descripción</TableHead>
-                        <TableHead className="text-sm">Vehículos</TableHead>
-                        <TableHead className="text-sm text-right">Acciones</TableHead>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-12">
+                    <Checkbox
+                      checked={selectedTaskIds.size === filteredTasks.length && filteredTasks.length > 0}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          setSelectedTaskIds(new Set(filteredTasks.map(t => t.id)));
+                        } else {
+                          setSelectedTaskIds(new Set());
+                        }
+                      }}
+                    />
+                  </TableHead>
+                  <TableHead className="text-sm min-w-[100px]">Fecha</TableHead>
+                  <TableHead className="text-sm min-w-[120px]">Operarios</TableHead>
+                  <TableHead className="text-sm min-w-[150px]">Sitio de Trabajo</TableHead>
+                  <TableHead className="text-sm min-w-[200px]">Descripción</TableHead>
+                  <TableHead className="text-sm min-w-[120px]">Vehículos</TableHead>
+                  <TableHead className="text-sm min-w-[100px]">Estado</TableHead>
+                  <TableHead className="text-right min-w-[100px]">Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {tasksLoading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><div className="animate-pulse bg-muted h-4 w-4 rounded"></div></TableCell>
+                      <TableCell><div className="animate-pulse bg-muted h-4 w-20 rounded"></div></TableCell>
+                      <TableCell><div className="animate-pulse bg-muted h-8 w-24 rounded"></div></TableCell>
+                      <TableCell><div className="animate-pulse bg-muted h-4 w-32 rounded"></div></TableCell>
+                      <TableCell><div className="animate-pulse bg-muted h-4 w-40 rounded"></div></TableCell>
+                      <TableCell><div className="animate-pulse bg-muted h-6 w-20 rounded"></div></TableCell>
+                      <TableCell><div className="animate-pulse bg-muted h-6 w-16 rounded"></div></TableCell>
+                      <TableCell><div className="animate-pulse bg-muted h-8 w-8 rounded"></div></TableCell>
                     </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {filteredTasks.length === 0 ? (
-                        <TableRow>
-                            <TableCell colSpan={7} className="text-center text-muted-foreground">
-                                No hay tareas pendientes
-                            </TableCell>
-                        </TableRow>
-                    ) : (
-                        filteredTasks.map((task) => (
-                                <TableRow key={task.id}>
-                                    <TableCell>
-                                        <Checkbox
-                                            checked={selectedTaskIds.has(task.id)}
-                                            onCheckedChange={(checked) => {
-                                                const newSelected = new Set(selectedTaskIds);
-                                                if (checked) {
-                                                    newSelected.add(task.id);
-                                                } else {
-                                                    newSelected.delete(task.id);
-                                                }
-                                                setSelectedTaskIds(newSelected);
-                                            }}
-                                        />
-                                    </TableCell>
-                                    <TableCell className="text-sm">
-                                      {task.start_date ? format(new Date(task.start_date + 'T00:00:00'), 'dd/MM/yyyy', { locale: es }) : 'N/A'}
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="flex flex-wrap gap-2">
-                                            {task.assigned_profiles && task.assigned_profiles.length > 0 ? (
-                                                task.assigned_profiles.map((profile: any) => {
-                                                    // Contar tareas asignadas a este operario
-                                                    const taskCount = pendingTasks.filter(
-                                                        t => t.assigned_profiles?.some((p: any) => p.id === profile.id)
-                                                    ).length;
+                  ))
+                ) : filteredTasks.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-center text-muted-foreground py-12">
+                      <div className="flex flex-col items-center gap-2">
+                        <ClipboardList className="h-12 w-12 text-muted-foreground/50" />
+                        <div>
+                          <p className="font-medium">No hay tareas pendientes</p>
+                          <p className="text-sm">
+                            {selectedDate
+                              ? `No hay tareas para el ${format(selectedDate, "d 'de' MMMM", { locale: es })}`
+                              : 'Todas las tareas están completadas'
+                            }
+                          </p>
+                        </div>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredTasks.map((task) => (
+                    <TableRow key={task.id} className="hover:bg-muted/50">
+                      <TableCell>
+                        <Checkbox
+                          checked={selectedTaskIds.has(task.id)}
+                          onCheckedChange={(checked) => {
+                            const newSelected = new Set(selectedTaskIds);
+                            if (checked) {
+                              newSelected.add(task.id);
+                            } else {
+                              newSelected.delete(task.id);
+                            }
+                            setSelectedTaskIds(newSelected);
+                          }}
+                        />
+                      </TableCell>
+                      <TableCell className="text-sm">
+                        {task.start_date ? format(new Date(task.start_date + 'T00:00:00'), 'dd/MM/yyyy', { locale: es }) : 'N/A'}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {task.assigned_profiles && task.assigned_profiles.length > 0 ? (
+                            task.assigned_profiles.map((profile: any) => {
+                              const taskCount = pendingTasks.filter(
+                                t => t.assigned_profiles?.some((p: any) => p.id === profile.id)
+                              ).length;
 
-                                                    const bgColor =
-                                                        profile.status === 'activo' ? 'bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300' :
-                                                        profile.status === 'vacaciones' ? 'bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300' :
-                                                        'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300';
+                              const bgColor =
+                                profile.status === 'activo' ? 'bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300' :
+                                profile.status === 'vacaciones' ? 'bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300' :
+                                'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300';
 
-                                                    return (
-                                                        <div key={profile.id} className="flex items-center gap-1">
-                                                            <div className={`flex items-center gap-2 px-3 py-1 rounded-md ${bgColor}`}>
-                                                                <User className="h-3 w-3 flex-shrink-0" />
-                                                                <span className="text-xs font-medium">{profile.full_name}</span>
-                                                            </div>
-                                                            {taskCount > 1 && (
-                                                                <Badge variant="destructive" className="h-5 w-5 p-0 flex items-center justify-center text-xs">
-                                                                    {taskCount}
-                                                                </Badge>
-                                                            )}
-                                                        </div>
-                                                    );
-                                                })
-                                            ) : (
-                                                <span className="text-xs text-muted-foreground">Sin asignar</span>
-                                            )}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="text-sm font-medium">{task.site || 'N/A'}</TableCell>
-                                    <TableCell className="text-sm text-muted-foreground">{task.description || 'N/A'}</TableCell>
-                                    <TableCell>
-                                        <div className="flex flex-wrap gap-1">
-                                            {task.vehicle_type ? (
-                                                <VehicleBadge
-                                                    key={task.id}
-                                                    name={task.vehicle_type}
-                                                    type={task.vehicle_type}
-                                                    size="sm"
-                                                />
-                                            ) : (
-                                                <span className="text-xs text-muted-foreground">Sin vehículo</span>
-                                            )}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon">
-                                                    <MoreHorizontal className="h-4 w-4" />
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onClick={() => handleViewDetails(task)}>
-                                                    <Eye className="mr-2 h-4 w-4" />
-                                                    Ver detalles
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => handleEditTask(task.id)}>
-                                                    <Pencil className="mr-2 h-4 w-4" />
-                                                    Editar
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => handleArchiveTask(task.id)}>
-                                                    <Archive className="mr-2 h-4 w-4" />
-                                                    Archivar
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </TableCell>
-                                </TableRow>
-                        ))
-                    )}
-                </TableBody>
+                              return (
+                                <div key={profile.id} className={`flex items-center gap-1 px-2 py-1 rounded text-xs ${bgColor}`}>
+                                  <User className="h-3 w-3 flex-shrink-0" />
+                                  <span className="truncate max-w-[80px]">{profile.full_name}</span>
+                                  {taskCount > 1 && (
+                                    <Badge variant="destructive" className="h-4 w-4 p-0 flex items-center justify-center text-xs">
+                                      {taskCount}
+                                    </Badge>
+                                  )}
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Sin asignar</span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-sm font-medium">{task.site || 'N/A'}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground max-w-[200px] truncate" title={task.description || 'N/A'}>
+                        {task.description || 'N/A'}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {task.vehicle_type ? (
+                            <VehicleBadge
+                              key={task.id}
+                              name={task.vehicle_type}
+                              type={task.vehicle_type}
+                              size="sm"
+                            />
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Sin vehículo</span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <TaskStateBadge state={task.state} />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => handleViewDetails(task)}>
+                              <Eye className="mr-2 h-4 w-4" />
+                              Ver detalles
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleEditTask(task.id)}>
+                              <Pencil className="mr-2 h-4 w-4" />
+                              Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleArchiveTask(task.id)}>
+                              <Archive className="mr-2 h-4 w-4" />
+                              Archivar
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
             </Table>
+          </div>
         </CardContent>
       </Card>
 

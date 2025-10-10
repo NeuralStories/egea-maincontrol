@@ -108,7 +108,17 @@ CREATE OR REPLACE FUNCTION public.archive_completed_tasks()
 RETURNS TABLE(archived_count INTEGER) AS $$
 DECLARE
   tasks_archived INTEGER := 0;
+  v_user_role TEXT;
 BEGIN
+  -- Obtener el rol del usuario actual
+  SELECT role INTO v_user_role
+  FROM public.profiles
+  WHERE auth_user_id = auth.uid();
+
+  -- Validar permisos para archivar
+  IF NOT public.has_permission(v_user_role, 'archive', 'create') THEN
+    RAISE EXCEPTION 'No tienes permisos para archivar tareas';
+  END IF;
   -- Insertar en la tabla de archivados las tareas terminadas cuya fecha de finalización ya pasó
   WITH archived AS (
     INSERT INTO public.archived_tasks (

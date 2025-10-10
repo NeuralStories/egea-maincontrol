@@ -1,26 +1,20 @@
 import { UserList } from "@/components/users/UserList";
 import { VehicleList } from "@/components/vehicles/VehicleList";
 import CommunicationManagement from "@/components/communications/CommunicationManagement";
-import { useUsers, useVehicles } from "@/hooks/use-supabase";
+import { useAdminData } from "@/hooks/use-admin-data";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Car, MessageSquare } from "lucide-react";
 
 export default function UsersAndVehiclesPage() {
-  const { data: users = [], refetch: refetchUsers } = useUsers();
-  const { data: vehicles = [], refetch: refetchVehicles } = useVehicles();
-
-  const fetchData = () => {
-    refetchUsers();
-    refetchVehicles();
-  };
+  const { users, vehicles, fetchData } = useAdminData();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Nivel 1: Gestión Principal (Usuarios y Vehículos) */}
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-6">
         {/* Nivel 1: Gestión Principal (Usuarios y Vehículos) */}
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           <Card className="min-h-[400px]">
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-lg">

@@ -54,9 +54,23 @@ const config = {
         },
       },
       borderRadius: {
+        xl: '1rem',
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+      },
+      fontSize: {
+        base: '1rem',
+        xl: '1.25rem',
+      },
+      boxShadow: {
+        soft: '0 2px 6px rgba(0,0,0,.08)',
+        medium: '0 4px 12px rgba(0,0,0,.12)',
+        strong: '0 8px 24px rgba(0,0,0,.16)',
+      },
+      spacing: {
+        '18': '4.5rem',
+        '88': '22rem',
       },
       keyframes: {
         "accordion-down": {

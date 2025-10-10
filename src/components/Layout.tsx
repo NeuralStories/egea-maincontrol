@@ -173,7 +173,7 @@ const MainLayout = ({ children }: { children: React.ReactNode }) => {
                 <ThemeToggle />
             </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-4">
+        <main className="flex-1 overflow-y-auto p-2 sm:p-4">
           {children}
         </main>
       </div>

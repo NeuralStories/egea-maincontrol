@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { StatusBadge } from '@/components/badges';
 import { useAdminData } from '@/hooks/use-admin-data';
+import { useProfile } from '@/hooks/use-supabase';
 import { 
   useOnlineUsers,
   useUserMessages,
@@ -39,22 +40,36 @@ import {
 } from '@/hooks/use-communications';
 import { supabase } from '@/integrations/supabase/client';
 
+type UserStatus = {
+  id: string;
+  profile_id: string;
+  full_name: string;
+  email: string;
+  status: string;
+  is_online: boolean;
+  last_seen: string;
+  has_viewed_plan: boolean;
+  unread_count: number;
+};
+
 export default function CommunicationManagement() {
+  const { data: profile } = useProfile();
   const { users } = useAdminData();
   
+  const [selectedUser, setSelectedUser] = useState<UserStatus | null>(null);
+  
   const { data: onlineUsers = [], refetch: refetchOnlineUsers } = useOnlineUsers();
-  const { data: messages = [], refetch: refetchMessages } = useUserMessages();
-  const { data: logs = [], refetch: refetchLogs } = useCommunicationLogs();
+  const { data: messages = [], refetch: refetchMessages } = useUserMessages(selectedUser?.id);
+  const { data: logs = [], refetch: refetchLogs } = useCommunicationLogs(selectedUser?.id);
   
   const sendMessageMutation = useSendMessage();
   const markAsReadMutation = useMarkMessagesAsRead();
   const resendWhatsAppMutation = useResendWhatsApp();
   
   // Suscribirse a actualizaciones en tiempo real
-  useRealtimeMessages();
+  useRealtimeMessages(selectedUser?.id);
   useRealtimePresence();
   
-  const [selectedUser, setSelectedUser] = useState<any>(null);
   const [isMessageDialogOpen, setIsMessageDialogOpen] = useState(false);
   const [messageText, setMessageText] = useState('');
 
@@ -114,7 +129,7 @@ export default function CommunicationManagement() {
   };
 
   // Combinar datos de usuarios con estado online
-  const userStatuses = users.map(user => {
+  const userStatuses: UserStatus[] = users.map(user => {
     const onlineUser = onlineUsers.find(ou => ou.profile_id === user.id);
     const unreadCount = messages.filter(
       m => m.to_profile_id === user.id && !m.is_read
@@ -274,6 +289,43 @@ export default function CommunicationManagement() {
                     <p className="font-medium">{selectedUser?.unread_count || 0}</p>
                   </div>
                 </div>
+
+                <div>
+                  <Label>Historial de Mensajes</Label>
+                  <ScrollArea className="h-64 mt-2 border rounded-md p-4">
+                    {messages.length > 0 ? (
+                      <div className="space-y-4">
+                        {messages.slice().reverse().map((message) => (
+                          <div
+                            key={message.id}
+                            className={cn(
+                              "flex items-end gap-2",
+                              message.from_profile_id === profile?.id ? "justify-end" : "justify-start"
+                            )}
+                          >
+                            <div
+                              className={cn(
+                                "max-w-xs rounded-lg p-3 text-sm",
+                                message.from_profile_id === profile?.id
+                                  ? "bg-primary text-primary-foreground"
+                                  : "bg-muted"
+                              )}
+                            >
+                              <p>{message.message}</p>
+                              <p className="mt-1 text-xs opacity-70 text-right">
+                                {formatLastSeen(message.created_at)}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-sm text-muted-foreground text-center py-8">
+                        No hay mensajes.
+                      </div>
+                    )}
+                  </ScrollArea>
+                </div>
                 
                 <div>
                   <Label>Historial de Comunicaciones</Label>
@@ -331,6 +383,9 @@ export default function CommunicationManagement() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Enviar Mensaje</DialogTitle>
+            <DialogDescription>
+              Envía un mensaje directo al operario seleccionado.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>

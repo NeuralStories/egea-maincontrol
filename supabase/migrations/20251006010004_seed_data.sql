@@ -222,37 +222,98 @@ INSERT INTO public.system_config (key, value, description) VALUES
 -- =====================================================================
 
 -- Permisos para admin
-INSERT INTO public.role_permissions (role, page, can_view, can_edit, can_delete) VALUES
-('admin', '/admin', true, true, true),
-('admin', '/admin/installations', true, true, true),
-('admin', '/admin/data', true, true, true),
-('admin', '/admin/screens', true, true, true),
-('admin', '/admin/templates', true, true, true),
-('admin', '/admin/users', true, true, true),
-('admin', '/admin/archive', true, true, true),
-('admin', '/admin/settings', true, true, true);
+INSERT INTO public.role_permissions (role, resource, action, granted) VALUES
+('admin', 'dashboard', 'view', true),
+('admin', 'dashboard', 'create', true),
+('admin', 'dashboard', 'edit', true),
+('admin', 'dashboard', 'delete', true),
+('admin', 'users', 'view', true),
+('admin', 'users', 'create', true),
+('admin', 'users', 'edit', true),
+('admin', 'users', 'delete', true),
+('admin', 'vehicles', 'view', true),
+('admin', 'vehicles', 'create', true),
+('admin', 'vehicles', 'edit', true),
+('admin', 'vehicles', 'delete', true),
+('admin', 'installations', 'view', true),
+('admin', 'installations', 'create', true),
+('admin', 'installations', 'edit', true),
+('admin', 'installations', 'delete', true),
+('admin', 'templates', 'view', true),
+('admin', 'templates', 'create', true),
+('admin', 'templates', 'edit', true),
+('admin', 'templates', 'delete', true),
+('admin', 'screens', 'view', true),
+('admin', 'screens', 'create', true),
+('admin', 'screens', 'edit', true),
+('admin', 'screens', 'delete', true),
+('admin', 'communications', 'view', true),
+('admin', 'communications', 'create', true),
+('admin', 'communications', 'edit', true),
+('admin', 'communications', 'delete', true),
+('admin', 'archive', 'view', true),
+('admin', 'archive', 'create', true),
+('admin', 'archive', 'edit', true),
+('admin', 'archive', 'delete', true);
+
+-- Permisos para manager
+INSERT INTO public.role_permissions (role, resource, action, granted) VALUES
+('manager', 'dashboard', 'view', true),
+('manager', 'dashboard', 'create', true),
+('manager', 'dashboard', 'edit', true),
+('manager', 'dashboard', 'delete', true),
+('manager', 'users', 'view', true),
+('manager', 'users', 'create', true),
+('manager', 'users', 'edit', true),
+('manager', 'vehicles', 'view', true),
+('manager', 'vehicles', 'create', true),
+('manager', 'vehicles', 'edit', true),
+('manager', 'vehicles', 'delete', true),
+('manager', 'installations', 'view', true),
+('manager', 'installations', 'create', true),
+('manager', 'installations', 'edit', true),
+('manager', 'installations', 'delete', true),
+('manager', 'templates', 'view', true),
+('manager', 'templates', 'create', true),
+('manager', 'templates', 'edit', true),
+('manager', 'templates', 'delete', true),
+('manager', 'screens', 'view', true),
+('manager', 'screens', 'create', true),
+('manager', 'screens', 'edit', true),
+('manager', 'screens', 'delete', true),
+('manager', 'communications', 'view', true),
+('manager', 'communications', 'create', true),
+('manager', 'communications', 'edit', true),
+('manager', 'communications', 'delete', true),
+('manager', 'archive', 'view', true),
+('manager', 'archive', 'edit', true);
 
 -- Permisos para responsable
-INSERT INTO public.role_permissions (role, page, can_view, can_edit, can_delete) VALUES
-('responsable', '/admin', true, true, false),
-('responsable', '/admin/installations', true, true, false),
-('responsable', '/admin/data', true, true, false),
-('responsable', '/admin/screens', true, false, false),
-('responsable', '/admin/templates', true, true, false),
-('responsable', '/admin/users', true, false, false),
-('responsable', '/admin/archive', true, false, false),
-('responsable', '/admin/settings', true, false, false);
+INSERT INTO public.role_permissions (role, resource, action, granted) VALUES
+('responsable', 'dashboard', 'view', true),
+('responsable', 'users', 'view', true),
+('responsable', 'vehicles', 'view', true),
+('responsable', 'vehicles', 'create', true),
+('responsable', 'vehicles', 'edit', true),
+('responsable', 'installations', 'view', true),
+('responsable', 'installations', 'create', true),
+('responsable', 'installations', 'edit', true),
+('responsable', 'templates', 'view', true),
+('responsable', 'screens', 'view', true),
+('responsable', 'communications', 'view', true),
+('responsable', 'communications', 'create', true),
+('responsable', 'communications', 'edit', true),
+('responsable', 'archive', 'view', true);
 
 -- Permisos para operario
-INSERT INTO public.role_permissions (role, page, can_view, can_edit, can_delete) VALUES
-('operario', '/admin', true, false, false),
-('operario', '/admin/installations', true, false, false),
-('operario', '/admin/data', true, false, false),
-('operario', '/admin/screens', false, false, false),
-('operario', '/admin/templates', false, false, false),
-('operario', '/admin/users', false, false, false),
-('operario', '/admin/archive', false, false, false),
-('operario', '/admin/settings', false, false, false);
+INSERT INTO public.role_permissions (role, resource, action, granted) VALUES
+('operario', 'dashboard', 'view', true),
+('operario', 'vehicles', 'view', true),
+('operario', 'installations', 'view', true),
+('operario', 'screens', 'view', true),
+('operario', 'communications', 'view', true),
+('operario', 'communications', 'create', true),
+('operario', 'communications', 'edit', true);
 
 -- =====================================================================
 -- INSERTAR ALGUNAS TAREAS ARCHIVADAS DE EJEMPLO

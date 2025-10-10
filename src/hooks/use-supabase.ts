@@ -130,7 +130,23 @@ export const useUpsertTask = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (variables: { task_id_in: string | null; start_date_in: string; end_date_in: string; site_in: string; description_in: string; location_in: string; responsible_id_in: string | null; user_ids: string[]; vehicle_ids: string[]; }) => {
-      const { error } = await supabase.rpc('upsert_task', variables);
+      const { error } = await supabase.rpc('upsert_task', {
+        p_task_id: variables.task_id_in,
+        p_screen_id: 'installations-screen-id', // This needs to be determined - placeholder for now
+        p_data: {
+          site: variables.site_in,
+          description: variables.description_in,
+        },
+        p_state: 'pendiente',
+        p_status: 'pendiente',
+        p_start_date: variables.start_date_in,
+        p_end_date: variables.end_date_in,
+        p_location: variables.location_in,
+        p_responsible_profile_id: variables.responsible_id_in,
+        p_assigned_to: null,
+        p_assigned_profiles: variables.user_ids,
+        p_assigned_vehicles: variables.vehicle_ids,
+      });
       if (error) throw error;
       return variables;
     },

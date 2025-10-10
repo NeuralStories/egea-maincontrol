@@ -4,8 +4,12 @@ export type Profile = {
   full_name: string;
   email?: string | null;
   phone?: string | null;
-  role: 'admin' | 'responsable' | 'operario';
+  whatsapp?: string | null;
+  public_url?: string | null;
+  role: 'admin' | 'manager' | 'responsable' | 'operario';
   avatar_url?: string | null;
+  created_at?: string;
+  updated_at?: string;
   // El campo 'status' ahora se calcula dinámicamente, por lo que puede ser opcional o añadido en el frontend.
   status?: 'activo' | 'baja' | 'vacaciones';
 };
@@ -17,6 +21,8 @@ export type Vehicle = {
   license_plate?: string | null;
   capacity?: number;
   is_active?: boolean;
+  km?: number;
+  status?: 'normal' | 'accidentado' | 'revision';
 };
 
 export type TaskData = {
