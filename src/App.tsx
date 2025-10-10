@@ -1,72 +1,71 @@
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { AuthGuard } from "./components/AuthGuard";
-import { PermissionGuardEnhanced } from "./components/PermissionGuardEnhanced";
-import { Card, CardContent, CardHeader, CardTitle } from "./components/ui/card";
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ThemeProvider } from './components/theme-provider'
+import { Toaster } from '@/components/ui/sonner'
 
-// --- PÁGINAS ---
-import IndexPage from "./pages/Index";
-import AuthPage from "./pages/Auth";
-import AdminPage from "./pages/Admin";
-import DisplayPage from "./pages/Display";
-import CheckinPage from "./pages/Checkin";
-import NotFound from "./pages/NotFound";
-import GroupDisplayPage from "./pages/GroupDisplay";
-import InstallationsPage from "./pages/Installations";
-import UsersAndVehiclesPage from "./pages/UsersAndVehiclesPage";
-import SettingsPage from "./pages/SettingsPage";
-import ArchivePage from "./pages/ArchivePage";
-import SharedPlanPage from "./pages/SharedPlanPage";
-import DataEntryPage from "./pages/DataEntry";
-import TemplatesPage from "./pages/TemplatesPage";
-import MyTasksPage from "./pages/MyTasksPage";
+// Layouts y Páginas Principales
+import AuthGuard from './components/AuthGuard'
+import Auth from './pages/Auth'
+import AdminLayout from './pages/AdminLayout'
+import Index from './pages/Index'
+import NotFound from './pages/NotFound'
 
-// --- LAYOUTS Y COMPONENTES PRINCIPALES ---
-import AdminLayout from "./pages/AdminLayout"; // CORRECCIÓN DEFINITIVA: Importación nombrada
-import { DataManagement } from "./components/data/DataManagement";
-import { ScreenList } from "./components/screens/ScreenList";
-import { TemplateList } from "./components/templates/TemplateList";
+// Páginas de la Aplicación
+import Admin from './pages/Admin'
+import Installations from './pages/Installations'
+import DataEntry from './pages/DataEntry'
+import Checkin from './pages/Checkin'
+import Display from './pages/Display'
+import GroupDisplay from './pages/GroupDisplay'
+import ArchivePage from './pages/ArchivePage'
+import TemplatesPage from './pages/TemplatesPage'
+import UsersAndVehiclesPage from './pages/UsersAndVehiclesPage'
+import SettingsPage from './pages/SettingsPage'
+import MyTasksPage from './pages/MyTasksPage'
+import SharedPlanPage from './pages/SharedPlanPage'
+import PublicProfilePage from './pages/PublicProfilePage'
+import { MetricsDashboard } from './pages/MetricsDashboard' // <-- 1. IMPORTAR la nueva página
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient()
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <Routes>
-          {/* Rutas Públicas */}
-          <Route path="/" element={<IndexPage />} />
-          <Route path="/auth" element={<AuthPage />} />
-          <Route path="/share/plan/:token" element={<SharedPlanPage />} />
-          <Route path="/display/:id" element={<DisplayPage />} />
-          <Route path="/group/:groupName" element={<GroupDisplayPage />} />
-          <Route path="/checkin/:token" element={<CheckinPage />} />
-          <Route path="/mis-tareas/:token" element={<MyTasksPage />} />
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
+        <Router>
+          <Routes>
+            {/* Rutas Públicas */}
+            <Route path="/auth" element={<Auth />} />
+            <Route path="/shared/:shareId" element={<SharedPlanPage />} />
+            <Route path="/profile/:profileId" element={<PublicProfilePage />} />
 
-          {/* Rutas Protegidas del Panel de Administración */}
-          <Route path="/admin" element={<AuthGuard><PermissionGuardEnhanced resource="dashboard" action="view"><AdminLayout /></PermissionGuardEnhanced></AuthGuard>}>
-            <Route index element={<PermissionGuardEnhanced resource="admin" action="view"><AdminPage /></PermissionGuardEnhanced>} />
-            <Route path="installations" element={<InstallationsPage />} />
-            <Route path="users" element={<UsersAndVehiclesPage />} />
-            <Route path="settings" element={<PermissionGuardEnhanced resource="admin" action="view"><SettingsPage /></PermissionGuardEnhanced>} />
-            <Route path="archive" element={<PermissionGuardEnhanced resource="admin" action="view"><ArchivePage /></PermissionGuardEnhanced>} />
-            <Route path="data" element={<PermissionGuardEnhanced resource="admin" action="view"><DataManagement /></PermissionGuardEnhanced>} />
-            <Route path="screens" element={<PermissionGuardEnhanced resource="admin" action="view"><ScreenList /></PermissionGuardEnhanced>} />
-            <Route path="templates" element={<PermissionGuardEnhanced resource="admin" action="view"><TemplatesPage /></PermissionGuardEnhanced>} />
-          </Route>
-          
-          <Route path="/data-entry/:id" element={<AuthGuard><DataEntryPage /></AuthGuard>} />
-          
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
-);
+            {/* Rutas Protegidas */}
+            <Route element={<AuthGuard />}>
+              <Route path="/" element={<Index />} />
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<Admin />} />
+                <Route path="installations" element={<Installations />} />
+                <Route path="data-entry" element={<DataEntry />} />
+                <Route path="checkin" element={<Checkin />} />
+                <Route path="display" element={<Display />} />
+                <Route path="group-display" element={<GroupDisplay />} />
+                <Route path="templates" element={<TemplatesPage />} />
+                <Route path="users" element={<UsersAndVehiclesPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="my-tasks" element={<MyTasksPage />} />
+                <Route path="metrics" element={<MetricsDashboard />} /> {/* <-- 2. AÑADIR la nueva ruta */}
+                <Route path="archive" element={<ArchivePage />} />
+              </Route>
+            </Route>
 
-export default App;
+            {/* Ruta para Página no Encontrada */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Router>
+        <Toaster richColors />
+      </ThemeProvider>
+    </QueryClientProvider>
+  )
+}
+
+export default App
